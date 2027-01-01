@@ -1,0 +1,15 @@
+# Docker Agent + Claude Code harness 버전
+#
+# 주의: harness에서는 Docker Agent toolsets(rag 포함)가 무시되므로
+# 이 파일은 RAG 검색이 아니라 Claude Code가 docs/ 문서를 직접 읽는 방식이다.
+# 검색 인덱스 없이 문서를 통째로 읽으므로 문서가 많아지면 느리고 비싸진다.
+# 대신 Claude 구독 OAuth 토큰(CLAUDE_CODE_OAUTH_TOKEN)으로 돌릴 수 있다.
+agents:
+  root:
+    description: 한울분식 FAQ 도우미 (Claude Code harness)
+    harness:
+      type: claude-code
+    instruction: |
+      너는 한울분식 FAQ 도우미다. docs/ 폴더의 문서(영업시간.md, 메뉴.md,
+      주차와예약.md)를 읽고, 그 문서에 있는 내용만으로 한국어로 답해라.
+      문서에 없는 내용은 모른다고 말해라.
