@@ -1,0 +1,73 @@
+name: Docker Agent RAG 데모
+
+on:
+  workflow_dispatch:
+    inputs:
+      question:
+        description: "질문"
+        required: true
+        default: "주차 쿠폰은 어떻게 받나요?"
+      mode:
+        description: "실행 모드 (rag=진짜 RAG 검색, claude-code=Claude Code가 문서 직접 읽기)"
+        required: true
+        type: choice
+        options:
+          - rag
+          - claude-code
+        default: rag
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 시크릿 사전 체크 (rag 모드)
+        if: inputs.mode == 'rag'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY 시크릿이 비어 있습니다. Settings > Secrets and variables > Actions 에 ANTHROPIC_API_KEY를 등록하세요."
+            exit 1
+          fi
+          echo "ANTHROPIC_API_KEY 시크릿 확인 완료"
+
+      - name: 시크릿 사전 체크 (claude-code 모드)
+        if: inputs.mode == 'claude-code'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::error::CLAUDE_CODE_OAUTH_TOKEN 시크릿이 비어 있습니다. 로컬에서 claude setup-token으로 발급한 뒤 Settings > Secrets and variables > Actions 에 등록하세요."
+            exit 1
+          fi
+          echo "CLAUDE_CODE_OAUTH_TOKEN 시크릿 확인 완료"
+
+      - name: docker-agent 다운로드 (v1.175.0 linux-amd64)
+        run: |
+          curl -fsSL -o docker-agent \
+            https://github.com/docker/docker-agent/releases/download/v1.175.0/docker-agent-linux-amd64
+          chmod +x docker-agent
+          ./docker-agent version || true
+
+      - name: RAG 모드 실행 (agent.yaml, ANTHROPIC_API_KEY)
+        if: inputs.mode == 'rag'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          QUESTION: ${{ inputs.question }}
+        run: ./docker-agent run ./agent.yaml --exec "$QUESTION"
+
+      - name: Claude Code CLI 설치 (claude-code 모드)
+        if: inputs.mode == 'claude-code'
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: claude-code 모드 실행 (agent-harness.yaml, CLAUDE_CODE_OAUTH_TOKEN)
+        if: inputs.mode == 'claude-code'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          QUESTION: ${{ inputs.question }}
+        run: ./docker-agent run ./agent-harness.yaml --exec "$QUESTION"
